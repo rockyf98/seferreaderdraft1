@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sefer Reader</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#fff;color:#000}
+body{font:22px/1.6 Georgia,"Times New Roman",serif;display:flex;flex-direction:column}
+button{font:inherit;font-size:20px;background:#fff;color:#000;border:2px solid #000;border-radius:0;min-height:56px;padding:0 16px}
+button:active,button.on{background:#000;color:#fff}
+button:focus-visible{outline:3px solid #000;outline-offset:2px}
+header,footer{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:2px solid #000}
+footer{border-bottom:0;border-top:2px solid #000}
+header .t{flex:1;text-align:center;font-weight:bold}
+footer button{flex:1}
+#view{flex:1;overflow:hidden;padding:12px 16px}
+.list button{display:block;width:100%;text-align:left;margin:0 0 8px;min-height:64px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.he{direction:rtl;text-align:right;font-family:"SBL Hebrew","Ezra SIL","Frank Ruehl CLM","Times New Roman",serif;font-size:1.3em;line-height:1.7;margin:0 0 .5em}
+.en{margin:0 0 1em}
+.n{font-size:.7em;font-weight:bold;margin:0 .4em}
+.seg{margin:0 0 .8em;padding-bottom:.5em;border-bottom:1px solid #000}
+</style></head><body>
+<header id="top"></header><main id="view"></main><footer id="bot"></footer>
+<script>
+var S={book:null,idx:0,mode:"both"},V=document.getElementById("view"),T=document.getElementById("top"),B=document.getElementById("bot");
+function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function btn(label,fn,cls){var b=document.createElement("button");b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b}
+function clear(){T.textContent="";B.textContent="";V.textContent="";V.className=""}
+function getJSON(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+function home(){clear();var t=document.createElement("div");t.className="t";t.textContent="Library";T.appendChild(t);
+ getJSON("data/index.json").then(function(l){var d=document.createElement("div");d.className="list";
+  l.forEach(function(b){d.appendChild(btn(b.title,function(){open(b.id)}))});V.appendChild(d)})
+ .catch(function(){V.textContent="Could not load the library. Check that the build finished."})}
+function open(id){getJSON("data/"+id+".json").then(function(b){S.book=b;var p=load("pos:"+id);if(p!==null){S.idx=+p||0;read()}else pick()})
+ .catch(function(){V.textContent="Could not load this book."})}
+function pick(){clear();T.appendChild(btn("Library",home));var t=document.createElement("div");t.className="t";t.textContent=S.book.title;T.appendChild(t);
+ var g=document.createElement("div");g.className="grid";
+ S.book.sections.forEach(function(s,i){g.appendChild(btn(s.label,function(){S.idx=i;read()}))});V.appendChild(g)}
+function read(){var s=S.book.sections[S.idx];save("pos:"+S.book.id,S.idx);clear();
+ T.appendChild(btn("Back",pick));var t=document.createElement("div");t.className="t";t.textContent=S.book.title+" "+s.label;T.appendChild(t);
+ var m=load("mode");if(m)S.mode=m;
+ T.appendChild(btn(S.mode==="he"?"עברית":S.mode==="en"?"English":"Both",function(){S.mode=S.mode==="both"?"he":S.mode==="he"?"en":"both";save("mode",S.mode);read()}));
+ var n=Math.max(s.he.length,s.en.length);
+ for(var i=0;i<n;i++){var seg=document.createElement("div");seg.className="seg";
+  if(S.mode!=="en"&&s.he[i]){var h=document.createElement("p");h.className="he";h.lang="he";h.dir="rtl";
+   if(S.book.kind==="tanakh"){var k=document.createElement("span");k.className="n";k.textContent=i+1;h.appendChild(k)}
+   h.insertAdjacentHTML("beforeend",s.he[i]);seg.appendChild(h)}
+  if(S.mode!=="he"&&s.en[i]){var e=document.createElement("p");e.className="en";e.innerHTML=s.en[i];seg.appendChild(e)}
+  V.appendChild(seg)}
+ B.appendChild(btn("Previous",prev));var pg=document.createElement("div");pg.id="pg";pg.style.minWidth="70px";pg.style.textAlign="center";B.appendChild(pg);B.appendChild(btn("Next",next));
+ V.scrollTop=0;count()}
+function count(){var pg=document.getElementById("pg");if(!pg)return;var h=V.clientHeight-40,tot=Math.max(1,Math.ceil(V.scrollHeight/h));pg.textContent=(Math.min(tot,Math.floor(V.scrollTop/h)+1))+"/"+tot}
+function next(){if(V.scrollTop+V.clientHeight>=V.scrollHeight-2){if(S.idx<S.book.sections.length-1){S.idx++;read()}}else{V.scrollTop+=V.clientHeight-40;count()}}
+function prev(){if(V.scrollTop<=0){if(S.idx>0){S.idx--;read();V.scrollTop=V.scrollHeight}}else{V.scrollTop-=V.clientHeight-40;count()}}
+document.addEventListener("keydown",function(e){if(!S.book||!document.getElementById("pg"))return;if(e.key==="ArrowRight"||e.key==="PageDown")next();if(e.key==="ArrowLeft"||e.key==="PageUp")prev()});
+home();
+</script></body></html>
